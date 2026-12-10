@@ -474,7 +474,7 @@
     btns.push(h('a', { class: 'btn', href: C.facebookGroupSearchUrl(trip), onclick: copy }, groups.length ? 'Copy post & search other groups ↗' : 'Copy post & find Eurostar groups on Facebook ↗'));
     btns.push(h('a', { class: 'btn', href: C.passeTonBilletUrl(trip) }, 'Set an alert on PasseTonBillet ↗'));
     const card = h('section', { class: 'card community' },
-      h('h3', { text: prominent ? 'Nothing good yet? Ask the community' : 'Ask the community' }),
+      prominent ? h('h3', { text: 'Nothing good yet? Ask the community' }) : null,
       h('p', { text: 'A ready-to-post “looking for a ticket” message in French and English. Edit it if you like, then post it once, in one group.' }),
       ta,
       h('div', { class: 'gbtns' }, btns),

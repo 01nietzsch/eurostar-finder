@@ -145,6 +145,29 @@ test('evidence + verification', () => {
   assert.equal(C.verifyOption(C.sanitizeOption({ ...base, url: 'https://passetonbillet.fr/en/ticket/oWJo1NBQ/?utm_source=x' }), ev).status, 'verified');
 });
 
+test('price must belong to the claimed train (list pages)', () => {
+  const page = 'Paris → Londres Tickets for other dates Saturday, December 12, 2026 14:10 Paris 15:30 Londres 70 € ABDELKADER Eurostar · Standard · Aucune condition exigée See ticket '
+    + '17:09 Paris 18:30 Londres 85 € Yann Eurostar · Standard See ticket '
+    + 'Sunday, December 13, 2026 21:02 Paris 22:30 Londres 72 € Elie Daniel Eurostar · Standard · Adulte See ticket';
+  const ev = { docs: [{ url: 'https://www.passetonbillet.fr/en/ticket/buy?x=1', text: page, norm: C.normText(page) }], searchUrls: new Map(), cited: [], fetchErrors: [] };
+  const o = (x) => C.sanitizeOption(Object.assign({ kind: 'resale', url: 'https://www.passetonbillet.fr/en/ticket/buy?x=1', currency: 'EUR' }, x));
+  assert.equal(C.verifyOption(o({ price: 70, date: '2026-12-12', depart: '14:10', evidence: '14:10 Paris 15:30 Londres 70 €' }), ev).status, 'verified');
+  assert.equal(C.verifyOption(o({ price: 70, date: '2026-12-12', depart: '14:10', evidence: 'seventy euros' }), ev).status, 'on_page');
+  assert.equal(C.verifyOption(o({ price: 85, date: '2026-12-12', depart: '17:09', evidence: '85 €' }), ev).status, 'on_page');
+  // mis-attributed: Sunday's €72 claimed for Saturday 14:10 → not confirmed
+  assert.equal(C.verifyOption(o({ price: 72, date: '2026-12-12', depart: '14:10', evidence: 'Londres 72 €' }), ev).status, 'lead');
+  // €85 claimed for 14:10 (it belongs to 17:09)
+  assert.equal(C.verifyOption(o({ price: 85, date: '2026-12-12', depart: '14:10', evidence: '85 €' }), ev).status, 'lead');
+  assert.equal(C.verifyOption(o({ price: 72, date: '2026-12-13', depart: '21:02', evidence: '21:02 Paris 22:30 Londres 72 €' }), ev).status, 'verified');
+  // date only (no time): Snap-style page
+  const snap = 'Snap deals. Paris to London. Sun 13 Dec from £64. Mon 14 Dec from £58.';
+  const ev2 = { docs: [{ url: 'https://snap.eurostar.com/uk-en', text: snap, norm: C.normText(snap) }], searchUrls: new Map(), cited: [], fetchErrors: [] };
+  assert.equal(C.verifyOption(C.sanitizeOption({ kind: 'official', url: 'https://snap.eurostar.com/uk-en', price: 64, currency: 'GBP', date: '2026-12-13', evidence: 'Sun 13 Dec from £64' }), ev2).status, 'verified');
+  assert.equal(C.verifyOption(C.sanitizeOption({ kind: 'official', url: 'https://snap.eurostar.com/uk-en', price: 58, currency: 'GBP', date: '2026-12-13', evidence: '£58' }), ev2).status, 'lead');
+  // currency taken from the quoted text when the model mislabels it
+  assert.equal(C.sanitizeOption({ url: 'https://x.com/a', price: 64, currency: 'EUR', evidence: 'from £64' }).currency, 'GBP');
+});
+
 test('sanitizeOption rejects junk', () => {
   assert.equal(C.sanitizeOption({ url: 'javascript:alert(1)', price: 10 }), null);
   assert.equal(C.sanitizeOption({ url: 'http://x.com', price: 10 }), null);
@@ -162,7 +185,7 @@ test('mergeAndRank: best pick, fit, budget', () => {
   const docs = [
     { url: 'https://www.passetonbillet.fr/en/ticket/A', text: 'Sat 12 Dec 14:10 Paris 70 €' },
     { url: 'https://www.passetonbillet.fr/en/ticket/B', text: 'Sun 13 Dec 21:02 Paris 72 €' },
-    { url: 'https://snap.eurostar.com/uk-en', text: 'Paris to London Sat 12 Dec from £58' },
+    { url: 'https://snap.eurostar.com/uk-en', text: 'Paris to London Sat 12 Dec 19:10 from £58' },
     { url: 'https://www.passetonbillet.fr/en/ticket/C', text: 'Wed 16 Dec 19:02 Paris 39 €' },
     { url: 'https://www.passetonbillet.fr/en/ticket/D', text: 'London to Paris Sat 12 Dec 30 €' },
   ];
@@ -183,14 +206,14 @@ test('mergeAndRank: best pick, fit, budget', () => {
   assert.ok(!r.main.concat(r.other).some(o => o.from === 'London')); // wrong direction removed
 
   // resale 15% rule: resale €60 vs official €66 (10% more) → official picked
-  const docs2 = [{ url: 'https://p.example/r', text: '60 €' }, { url: 'https://e.example/o', text: '66 €' }];
+  const docs2 = [{ url: 'https://p.example/r', text: 'Sat 12 Dec 60 €' }, { url: 'https://e.example/o', text: 'Sat 12 Dec 66 €' }];
   const r2 = C.mergeAndRank([trackWith([
     { kind: 'resale', source: 'R', url: docs2[0].url, price: 60, currency: 'EUR', date: '2026-12-12', from: 'Paris', evidence: '60 €' },
     { kind: 'reseller', source: 'O', url: docs2[1].url, price: 66, currency: 'EUR', date: '2026-12-12', from: 'Paris', evidence: '66 €' },
   ], docs2)], TRIP, 1.17);
   assert.equal(r2.best.source, 'O');
   // ...but resale €50 vs €66 (32% more) → resale picked
-  const docs3 = [{ url: 'https://p.example/r', text: '50 €' }, { url: 'https://e.example/o', text: '66 €' }];
+  const docs3 = [{ url: 'https://p.example/r', text: 'Sat 12 Dec 50 €' }, { url: 'https://e.example/o', text: 'Sat 12 Dec 66 €' }];
   const r3 = C.mergeAndRank([trackWith([
     { kind: 'resale', source: 'R', url: docs3[0].url, price: 50, currency: 'EUR', date: '2026-12-12', from: 'Paris', evidence: '50 €' },
     { kind: 'reseller', source: 'O', url: docs3[1].url, price: 66, currency: 'EUR', date: '2026-12-12', from: 'Paris', evidence: '66 €' },

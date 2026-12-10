@@ -606,6 +606,50 @@
     return { docs, searchUrls, fetchErrors, cited, searches, fetches };
   }
 
+  const MONTHS_EN = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  const MONTHS_FR = ['janv', 'f[ée]v', 'mars', 'avr', 'mai', 'juin', 'juil', 'ao[ûu]t', 'sept', 'oct', 'nov', 'd[ée]c'];
+  function dateRegex(ymd) {
+    const [y, m, d] = ymd.split('-').map(Number);
+    const mon = `(?:${MONTHS_EN[m - 1]}|${MONTHS_FR[m - 1]})`;
+    return new RegExp(`(?:\\b${d}(?:er|st|nd|rd|th)?\\s+${mon}|${mon}[a-zé]*\\.?\\s+${d}(?!\\d)|\\b0?${d}[/.-]0?${m}(?!\\d)|${ymd})`);
+  }
+  function timeRegex(hm) {
+    const [hh, mm] = hm.split(':');
+    return new RegExp(`(?:^|[^\\d])${hh.replace(/^0/, '0?')}\\s?[:h.]\\s?${mm}(?!\\d)`);
+  }
+  const ANY_PRICE = /(?:[€£]\s?\d{1,4}(?:[.,]\d{1,2})?|\d{1,4}(?:[.,]\d{1,2})?\s?(?:€|£|eur\b|gbp\b|euros?\b))/g;
+  /* End index of the last price-like token that finishes before position i (or -1). */
+  function prevPriceEnd(text, i) {
+    const from = Math.max(0, i - 500);
+    const seg = text.slice(from, i);
+    let end = -1; let m;
+    ANY_PRICE.lastIndex = 0;
+    while ((m = ANY_PRICE.exec(seg))) { if (from + m.index + m[0].length < i - 1) end = from + m.index + m[0].length; }
+    return end;
+  }
+  /*
+   * Is the price at position i tied to the claimed train? On listing pages each ticket's
+   * time sits between the previous ticket's price and its own price, so the claimed
+   * departure time must appear in that stretch. With no time, the claimed date must
+   * appear shortly before the price.
+   */
+  function priceTiedToTrain(o, text, i) {
+    if (!o.depart && !o.date) return true;
+    const start = Math.max(prevPriceEnd(text, i), i - (o.depart ? 260 : 300), 0);
+    const seg = text.slice(start, i + 120);
+    return o.depart ? timeRegex(o.depart).test(seg) : dateRegex(o.date).test(seg);
+  }
+  function priceInContext(o, text, re, at) {
+    if (at != null) return priceTiedToTrain(o, text, at);
+    const g = new RegExp(re.source, 'g');
+    let m;
+    while ((m = g.exec(text))) {
+      if (priceTiedToTrain(o, text, m.index + m[1].length)) return true;
+      if (g.lastIndex === m.index) g.lastIndex++;
+    }
+    return false;
+  }
+
   function verifyOption(o, ev) {
     const out = { status: 'unverified', doc: null, note: '' };
     if (!o.url) { out.note = 'no link'; return out; }
@@ -615,13 +659,18 @@
     let doc = ev.docs.find(d => normUrl(d.url) === key) || null;
     if (!doc && evid.length >= 12) doc = ev.docs.find(d => d.norm.includes(evid)) || null;
     if (doc) {
-      const evidenceOnPage = evid.length >= 6 && doc.norm.includes(evid);
-      const priceInEvidence = !!(re && re.test(evid));
-      const priceOnPage = !!(re && re.test(doc.norm));
       out.doc = doc;
-      if (evidenceOnPage && priceInEvidence) { out.status = 'verified'; out.note = 'price confirmed on the page'; }
-      else if (priceOnPage) { out.status = 'on_page'; out.note = 'price found on the page'; }
-      else { out.status = 'unverified'; out.note = 'price not found on the page that was opened'; }
+      const at = evid.length >= 6 ? doc.norm.indexOf(evid) : -1;
+      const pm = re ? re.exec(evid) : null;
+      if (at !== -1 && pm && priceInContext(o, doc.norm, re, at + pm.index + pm[1].length)) {
+        out.status = 'verified'; out.note = 'quoted text and price found on the page';
+      } else if (re && priceInContext(o, doc.norm, re)) {
+        out.status = 'on_page'; out.note = 'price found on the page next to this date/time';
+      } else if (re && re.test(doc.norm)) {
+        out.status = 'lead'; out.note = 'price is on the page, but not clearly for this date/time';
+      } else {
+        out.note = 'price not found on the page that was opened';
+      }
       return out;
     }
     const cite = ev.cited.find(c => normUrl(c.url) === key && re && re.test(normText(c.text)));
@@ -644,7 +693,11 @@
     const price = Number(String(o.price).replace(',', '.'));
     if (!url || !isFinite(price) || price <= 0 || price > 5000) return null;
     let currency = o.currency === 'GBP' || o.currency === 'EUR' ? o.currency : null;
-    if (!currency) currency = /£|gbp/i.test(o.evidence || '') ? 'GBP' : 'EUR';
+    const ev = String(o.evidence || '');
+    const hasGbp = /£|\bgbp\b/i.test(ev); const hasEur = /€|\beur\b|euro/i.test(ev);
+    if (hasGbp && !hasEur) currency = 'GBP';
+    else if (hasEur && !hasGbp) currency = 'EUR';
+    if (!currency) currency = 'EUR';
     const kind = ['official', 'reseller', 'resale'].includes(o.kind) ? o.kind : 'reseller';
     return {
       kind, url, price, currency,

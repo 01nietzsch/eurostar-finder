@@ -291,7 +291,7 @@
     let out = null;
     for (let attempt = 1; attempt <= 2; attempt++) {
       try {
-        out = await runToolTurn({ model: settings.researchModel, system, messages: [{ role: 'user', content: user }], tools, maxTokens: 16000, effort: settings.depth, cache: true, signal: run.ctl.signal, onActivity });
+        out = await runToolTurn({ model: settings.researchModel, system, messages: [{ role: 'user', content: user }], tools, maxTokens: 32000, effort: settings.depth, cache: true, signal: run.ctl.signal, onActivity });
         break;
       } catch (e) {
         if (isAbort(e) || !e.retryable || attempt === 2) { row.set({ state: 'fail', act: trunc(e.message, 90) }); throw e; }
@@ -351,8 +351,8 @@
     try { if (navigator.wakeLock) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) { wakeLock = null; }
 
     try {
-      const base = req.followUp && current ? current.trip : formTrip();
-      const planned = await planTrip(run, req.text || '', base, req.followUp && current ? current.trip : null);
+      const base = req.trip ? C.normalizeTrip(req.trip, settings, new Date()) : (req.followUp && current ? current.trip : formTrip());
+      const planned = await planTrip(run, req.trip ? '' : (req.text || ''), base, req.followUp && current ? current.trip : null);
       if (planned.clarify) { P.hide(); showError('One detail needed', planned.clarify, false); return; }
       const trip = planned.trip;
       P.trip(trip);
@@ -528,7 +528,7 @@
     root.append(h('p', { class: 'meta num', text: `Searched ${when.toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · ${elapsed(entry.ms || 0)} · ${entry.pages || 0} pages read · ≈ $${(entry.cost || 0).toFixed(2)}` }));
     root.append(h('div', { class: 'rowbtns' },
       h('button', { class: 'btn', onclick: () => share(entry) }, 'Share'),
-      h('button', { class: 'btn', onclick: () => startSearch({ text: entry.query, followUp: false, again: true, trip: entry.trip }) }, 'Search again'),
+      h('button', { class: 'btn', onclick: () => startSearch({ text: '', followUp: false, trip: entry.trip }) }, 'Search again'),
       h('button', { class: 'btn', onclick: newSearch }, 'New search')));
     root.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }

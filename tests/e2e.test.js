@@ -9,7 +9,7 @@ const root = path.join(__dirname, '..');
 let html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const core = fs.readFileSync(path.join(root, 'core.js'), 'utf8');
 const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
-html = html.replace('<script src="core.js"></script>', () => `<script>${core}</script>`).replace('<script src="app.js"></script>', () => `<script>${app}</script>`);
+html = html.replace(/<script src="core.js[^"]*"><\/script>/, () => `<script>${core}</script>`).replace(/<script src="app.js[^"]*"><\/script>/, () => `<script>${app}</script>`);
 
 const sse = (events) => events.map(e => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join('');
 function streamResponse(text) {

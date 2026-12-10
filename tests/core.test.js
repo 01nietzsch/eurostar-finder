@@ -51,7 +51,11 @@ test('eurostar deep link', () => {
   const t = C.normalizeTrip({ from: 'Paris', dates: ['2026-12-12'], adults: 1, youths: 1 }, {}, THU);
   assert.equal(C.eurostarUrl(t, '2026-12-12', 'uk-en'), 'https://www.eurostar.com/search/uk-en?adult=1&youth=1&origin=8727100&destination=7015400&outbound=2026-12-12');
   assert.match(C.eurostarUrl(t, '2026-12-12', 'auto'), /search\/fr-fr\?/);
-  assert.equal(C.passeTonBilletUrl(t), 'https://www.passetonbillet.fr/en/ticket/buy?departure_station=22598&arrival_station=4916');
+  assert.equal(C.passeTonBilletUrl(t), 'https://www.passetonbillet.fr/en/ticket/buy?departure_city=4916&arrival_city=8267&departure_date=12/12/2026');
+  const lp = C.normalizeTrip({ from: 'London', dates: ['2026-12-12', '2026-12-13'] }, {}, THU);
+  assert.equal(C.passeTonBilletUrl(lp), 'https://www.passetonbillet.fr/en/ticket/buy?departure_city=8267&arrival_city=4916&departure_date=12/12/2026');
+  assert.equal(C.snapPossible(lp, THU), true);
+  assert.equal(C.snapPossible(C.normalizeTrip({ from: 'London', dates: ['2026-12-11'] }, {}, THU), THU), false);
 });
 
 test('priceRegex', () => {
@@ -247,12 +251,23 @@ test('looking-for post', () => {
 test('prompts mention the essentials', () => {
   const { system, user } = C.buildTrackPrompt('resale', TRIP, THU);
   assert.match(system, /character for character/);
-  assert.match(user, /passetonbillet\.fr\/en\/ticket\/buy\?departure_station=22598&arrival_station=4916/);
+  assert.match(user, /passetonbillet\.fr\/en\/ticket\/buy\?departure_city=4916&arrival_city=8267&departure_date=12\/12\/2026/);
+  assert.match(user, /"Paris → Londres"/);
   assert.match(user, /Saturday,? 12 December 2026 \(2026-12-12\)/);
   assert.match(user, /at most 5 web searches and 9 page fetches/);
   const pl = C.buildPlanPrompt('Friday evening under 60 quid', { from: 'London', dates: ['2026-12-10'] }, THU, null);
   assert.match(pl.system, /Thursday,? 10 December 2026/);
   assert.match(pl.user, /Friday evening under 60 quid/);
+});
+
+test('watch request', () => {
+  const t = C.normalizeTrip({ from: 'London', dates: ['2026-12-12'], max_price: 150, currency: 'EUR' }, {}, THU);
+  const w = C.watchRequest(t, 150);
+  assert.match(w, /London St Pancras International → Paris Gare du Nord, Saturday,? 12 December 2026, any time, 1 adult, one way/);
+  assert.match(w, /at or below €150 per person/);
+  assert.match(w, /departure_city=8267&arrival_city=4916&departure_date=12\/12\/2026/);
+  assert.match(w, /turn it off after Saturday,? 12 December 2026/);
+  assert.match(C.watchRequest(t, null), /at any price/);
 });
 
 test('usage cost', () => {

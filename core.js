@@ -15,8 +15,8 @@
   /* ------------------------------------------------------------------ */
 
   const STATIONS = {
-    London: { name: 'London St Pancras International', short: 'London', fr: 'Londres', code: '7015400', ptb: '4916', tz: 'Europe/London', country: 'GB' },
-    Paris: { name: 'Paris Gare du Nord', short: 'Paris', fr: 'Paris', code: '8727100', ptb: '22598', tz: 'Europe/Paris', country: 'FR' },
+    London: { name: 'London St Pancras International', short: 'London', fr: 'Londres', code: '7015400', ptb: '8267', tz: 'Europe/London', country: 'GB' },
+    Paris: { name: 'Paris Gare du Nord', short: 'Paris', fr: 'Paris', code: '8727100', ptb: '4916', tz: 'Europe/Paris', country: 'FR' },
   };
 
   // USD per million tokens (platform.claude.com pricing, Dec 2026).
@@ -192,7 +192,17 @@
   }
 
   function passeTonBilletUrl(trip) {
-    return `https://www.passetonbillet.fr/en/ticket/buy?departure_station=${STATIONS[trip.from].ptb}&arrival_station=${STATIONS[trip.to].ptb}`;
+    const d = (trip.dates && trip.dates[0]) || '';
+    const dd = d ? `&departure_date=${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : '';
+    return `https://www.passetonbillet.fr/en/ticket/buy?departure_city=${STATIONS[trip.from].ptb}&arrival_city=${STATIONS[trip.to].ptb}${dd}`;
+  }
+
+  function snapUrl(trip) { return `https://snap.eurostar.com/${trip.from === 'Paris' ? 'fr-fr' : 'uk-en'}`; }
+
+  /* Eurostar Snap fares must be booked at least ~48h ahead (Eurostar assigns the train). */
+  function snapPossible(trip, now) {
+    const today = ymdInTZ(now || new Date(), 'Europe/London');
+    return trip.dates.some(d => d >= addDays(today, 2));
   }
 
   function facebookGroupSearchUrl(trip) {
@@ -316,10 +326,10 @@
       searches: 5, fetches: 6,
       brief: (trip) => [
         'YOUR ASSIGNMENT: official and reseller fares.',
-        '- Eurostar Snap (last-minute deals released close to departure). Start by fetching https://snap.eurostar.com/uk-en and look for deals on this route and these dates.',
-        '- Any Eurostar sale or promotion currently running for this route.',
+        '- Eurostar\'s own fares and Eurostar Snap prices only appear inside their booking engines, which you cannot read, and the app already gives the traveller one-tap links to them. Do not fetch eurostar.com search pages or snap.eurostar.com.',
+        '- Look instead for any Eurostar sale or promotion running now for this route (news or deal pages that state a price).',
         '- Third-party sellers (SNCF Connect, Trainline, Omio, Rail Europe, Trip.com, Kombo and similar): look for pages that show prices for the requested dates, such as fare calendars or "cheapest by day" tables. A generic "from €X" price goes in with indicative = true.',
-        '- kind = "official" for Eurostar and Eurostar Snap, "reseller" for third-party sites.',
+        '- kind = "official" for Eurostar itself, "reseller" for third-party sites.',
         '- Skip second-hand marketplaces and Facebook: two other researchers cover them. groups = [].',
       ].join('\n'),
     },
@@ -329,7 +339,7 @@
       searches: 5, fetches: 9,
       brief: (trip) => [
         'YOUR ASSIGNMENT: second-hand tickets resold by individuals.',
-        `- Start with PasseTonBillet, a secure resale platform with many Eurostar tickets. This page lists ${trip.from} → ${trip.to} tickets for upcoming dates: ${passeTonBilletUrl(trip)} . Fetch it first. Then fetch the listing page ("/en/ticket/...") of every ticket on a requested or nearby date to confirm its price and conditions.`,
+        `- Start with PasseTonBillet, a secure resale platform with many Eurostar tickets. This page lists ${trip.from} → ${trip.to} tickets: ${passeTonBilletUrl(trip)} . Fetch it first and check that its heading shows the right direction ("${STATIONS[trip.from].fr} → ${STATIONS[trip.to].fr}"). The first section lists tickets for ${fmtDayLong(trip.dates[0])} ("No resale tickets for this date" means none); "Tickets for other dates" lists the following days. Then fetch the listing page ("/en/ticket/...") of every ticket on a requested or nearby date to confirm its price and conditions.`,
         '- Then look for other active resale sources: Kelbillet, Reddit, public Facebook posts that are visible without login, Gumtree, Leboncoin, and anything else you discover. Search in French and English (for example "billet eurostar Paris Londres 12 décembre", "eurostar ticket for sale London Paris").',
         '- kind = "resale". In conditions say how the ticket is transferred (platform transfer, name change, e-ticket) and any restriction the listing shows (e.g. "return trip required", "Club Eurostar fare").',
         '- groups = [] (another researcher handles groups).',
@@ -366,7 +376,7 @@
   function buildSummaryPrompt(trip, ranked, checked, stats) {
     const pick = ranked.best;
     const list = ranked.main.slice(0, 5).map(o => compactOption(o));
-    const system = 'You write the two-line summary at the top of a ticket-search result screen. Use only the data given. Plain text, no markdown, no emoji. Be concrete: prices, times, sources. Never claim anything is booked or guaranteed.';
+    const system = 'You write the two-line summary at the top of a ticket-search result screen. Use only the data given. Plain text, no markdown, no emoji. Be concrete: prices, times, sources. Never claim anything is booked or guaranteed. The options cover resale tickets, deals and resellers only: Eurostar\'s own fares cannot be read automatically, and the screen shows a button right below your summary that opens every official train with live prices. If few options were found, say that the official trains are one tap away.';
     const user = [
       `Trip: ${trip.label}`,
       `Best pick (chosen by the app): ${pick ? JSON.stringify(compactOption(pick)) : 'none'}`,
@@ -883,6 +893,23 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* "Keep watching" request handed to Claude (scheduled task + push)    */
+  /* ------------------------------------------------------------------ */
+
+  function watchRequest(trip, threshold) {
+    const last = trip.dates[trip.dates.length - 1];
+    const thr = threshold ? `at or below ${money(threshold, trip.currency)} per person` : 'at any price (every new ticket)';
+    return [
+      'Please set up a scheduled task that keeps watching for a Eurostar ticket and sends me a push notification when it finds one.',
+      `Trip: ${STATIONS[trip.from].name} → ${STATIONS[trip.to].name}, ${trip.dates.map(d => fmtDayLong(d)).join(' or ')}, ${timeLabel(trip) || 'any time'}, ${paxLabel(trip)}, one way.`,
+      `Alert me for a ticket ${thr}.`,
+      `Run it every hour in the cloud with push notifications on, and turn it off after ${fmtDayLong(last)}.`,
+      `Each run: fetch ${passeTonBilletUrl(trip)} (check the heading shows ${STATIONS[trip.from].fr} → ${STATIONS[trip.to].fr}) and open any listing on my dates to confirm it, then do at most 3 quick searches for new resale posts (Kelbillet, Reddit, public Facebook posts, Gumtree). Only report prices seen on a page it opened, only notify about tickets it has not reported before (keep that list in the task's own prompt), and never buy, sign in, post or contact sellers.`,
+      `Live Eurostar prices for reference: ${trip.dates.map(d => eurostarUrl(trip, d)).join(' ')}`,
+    ].join('\n');
+  }
+
+  /* ------------------------------------------------------------------ */
   /* Share text                                                          */
   /* ------------------------------------------------------------------ */
 
@@ -901,7 +928,7 @@
     STATIONS, MODELS, TIME_WINDOWS, TRACKS,
     ymdInTZ, hmInTZ, addDays, weekday, fmtDay, fmtDayLong, quickDates, datesLabel, isYMD, isHM,
     paxCount, paxLabel, timeLabel, money, tripLabel, normalizeTrip, stripTrip,
-    eurostarUrl, eurostarRegion, passeTonBilletUrl, facebookGroupSearchUrl, safeHttps, hostOf,
+    eurostarUrl, eurostarRegion, passeTonBilletUrl, snapUrl, snapPossible, facebookGroupSearchUrl, safeHttps, hostOf, watchRequest,
     buildPlanPrompt, buildTrackPrompt, buildSummaryPrompt, fallbackSummary, tripBrief,
     createSSEParser, createMessageAccumulator, mergeUsage, resendable, usageCost,
     extractJson, normUrl, normText, priceRegex, collectEvidence, verifyOption,

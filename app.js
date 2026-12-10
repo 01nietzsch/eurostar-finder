@@ -458,6 +458,38 @@
           h('a', { href: o.url, class: 'small' }, `Source: ${C.hostOf(o.url)} ↗`))));
   }
 
+  function officialCard(trip) {
+    const rows = trip.dates.map(d => h('a', { class: 'btn offbtn', href: C.eurostarUrl(trip, d, settings.region) },
+      h('span', {}, h('b', { text: C.fmtDay(d) }), h('small', { text: `Every train · Standard, Plus, Premier · ${C.paxLabel(trip)}` })),
+      h('span', { class: 'go', text: 'Live prices ↗' })));
+    const snap = C.snapPossible(trip) ? h('a', { class: 'btn offbtn', href: C.snapUrl(trip) },
+      h('span', {}, h('b', { text: 'Eurostar Snap' }), h('small', { text: 'Up to 50% off if you let Eurostar pick the train. Book at least 48 h ahead.' })),
+      h('span', { class: 'go', text: 'Open ↗' })) : null;
+    return h('section', { class: 'card official' },
+      h('h3', { text: 'Official Eurostar trains' }),
+      h('p', { class: 'small muted', text: 'Around 15 trains a day. Eurostar shows its prices only on its own website, so they open there with your trip already filled in.' }),
+      h('div', { class: 'offlist' }, rows, snap));
+  }
+
+  function watchCard(trip, ranked, prominent) {
+    const suggested = trip.max_price || (ranked.best ? Math.max(10, Math.floor((ranked.best.currency === trip.currency ? ranked.best.price : ranked.best.eurPP) * 0.9)) : null);
+    const input = h('input', { class: 'input', inputmode: 'decimal', placeholder: 'Any price', 'aria-label': 'Alert me at or below this price per person', autocomplete: 'off' });
+    if (suggested) input.value = String(Math.round(suggested));
+    const link = h('a', { class: 'btn primary block', href: 'https://claude.ai/new' }, 'Set it up in Claude ↗');
+    const text = () => { const v = parseFloat(String(input.value).replace(',', '.')); return C.watchRequest(trip, isFinite(v) && v > 0 ? v : null); };
+    const refresh = () => link.setAttribute('href', `https://claude.ai/new?q=${encodeURIComponent(text())}`);
+    input.addEventListener('input', refresh);
+    link.addEventListener('click', () => { refresh(); try { navigator.clipboard.writeText(text()).catch(() => {}); } catch (e) { /* ignore */ } });
+    refresh();
+    return h('section', { class: 'card community' },
+      prominent ? h('h3', { text: 'Keep watching and notify me' }) : null,
+      h('p', { text: 'Claude checks every hour in the cloud, even with your phone off, and sends you a push notification when a ticket at or below your price appears. It stops after your travel date.' }),
+      h('div', { class: 'lbl', style: 'margin-top:0' }, h('label', { text: `Alert me at or below (${trip.currency === 'GBP' ? '£' : '€'} per person)` })),
+      input,
+      h('div', { style: 'margin-top:10px' }, link),
+      h('p', { class: 'small', style: 'margin:10px 0 0', text: 'Opens Claude with the request already written: just send it. If the message box is empty, paste: the request is on your clipboard.' }));
+  }
+
   function fold(title, count, kids, open) {
     const d = h('details', { class: 'fold' }, h('summary', {}, title, count != null ? h('span', { class: 'muted n', text: `(${count})` }) : null), h('div', {}, kids));
     if (open) d.open = true;
@@ -495,14 +527,14 @@
       h('h2', { text: summary.headline }),
       entry.demo ? h('p', { class: 'small warn', style: 'margin:8px 0 0', text: 'Example layout with sample data, not a live search.' }) : null));
 
-    root.append(h('div', { class: 'sec' }, 'Live official prices for your dates'), liveStrip(trip));
+    root.append(officialCard(trip));
 
     if (hasBest) {
-      root.append(h('div', { class: 'sec' }, 'Best pick'));
+      root.append(h('div', { class: 'sec' }, 'Best resale ticket or deal found'));
       root.append(ticket(ranked.best, trip, { best: true, reason: summary.best_reason }));
     } else {
-      root.append(h('section', { class: 'card empty' }, h('b', { text: 'No confirmed ticket for this exact request' }),
-        h('span', { class: 'muted', text: ranked.other.length ? 'There are close options below: other times or the day before/after.' : 'Check the live Eurostar prices above, or post a message below.' })));
+      root.append(h('section', { class: 'card empty' }, h('b', { text: 'No resale ticket or deal matched this exact request' }),
+        h('span', { class: 'muted', text: ranked.other.length ? 'Close options are below: other times or the day before/after. Official trains are in the card above.' : 'Official trains are in the card above. You can also keep watching, or post a message, below.' })));
     }
     const rest = ranked.main.filter(o => !hasBest || !sameOpt(o, ranked.best));
     if (rest.length) {
@@ -514,6 +546,8 @@
     if (ranked.leads.length) root.append(fold('Unconfirmed leads (worth a look)', ranked.leads.length, [h('p', { class: 'small muted', style: 'margin:0 0 8px', text: 'Found in search results, but the page wasn’t opened, so the price isn’t confirmed.' }), ranked.leads.slice(0, 6).map(o => ticket(o, trip))]));
 
     const cheapOk = hasBest && (!trip.max_price || !ranked.best.overBudget);
+    const watch = watchCard(trip, ranked, !cheapOk);
+    root.append(cheapOk ? fold('Keep watching and notify me', null, watch) : watch);
     const comm = communityCard(trip, ranked.groups || [], !cheapOk);
     root.append(cheapOk ? fold('Ask the community (Facebook groups)', null, comm) : comm);
 

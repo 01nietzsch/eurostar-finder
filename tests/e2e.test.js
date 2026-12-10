@@ -168,7 +168,7 @@ async function run() {
   assert.match(txt, /2 reported prices were left out/);
   assert.ok(!R.innerHTML.includes('<img src=x'), 'no injected markup');
   assert.ok(![...R.querySelectorAll('a')].some(a => /^javascript:/i.test(a.getAttribute('href') || '')), 'no javascript: links');
-  const live = [...R.querySelectorAll('.live a')].map(a => a.getAttribute('href'));
+  const live = [...R.querySelectorAll('.official a.offbtn')].map(a => a.getAttribute('href')).filter(u => /eurostar\.com\/search/.test(u));
   assert.deepEqual(live, [
     'https://www.eurostar.com/search/fr-fr?adult=1&origin=8727100&destination=7015400&outbound=2026-12-12',
     'https://www.eurostar.com/search/fr-fr?adult=1&origin=8727100&destination=7015400&outbound=2026-12-13']);
@@ -177,6 +177,13 @@ async function run() {
   assert.ok(gl.some(t => /Billets Eurostar à vendre/.test(t)));
   assert.ok(!gl.some(t => /Made up group/.test(t)), 'invented group filtered out');
   assert.match(R.querySelector('.community textarea').value, /^Bonjour ! Je cherche 1 billet Eurostar Paris → Londres entre le samedi 12 et le dimanche 13 décembre\. Budget : 100 € max par personne\./);
+  // keep-watching card hands a ready request to Claude
+  const watchA = [...R.querySelectorAll('a')].find(a => /Set it up in Claude/.test(a.textContent));
+  assert.ok(watchA, 'watch button');
+  const wq = decodeURIComponent(watchA.getAttribute('href').split('?q=')[1]);
+  assert.match(wq, /Paris Gare du Nord → London St Pancras International/);
+  assert.match(wq, /at or below €100 per person/);
+  assert.match(R.textContent, /Official Eurostar trains/);
   // sources + cost meta
   assert.match(txt, /Leboncoin/); assert.match(txt, /≈ \$\d+\.\d\d/);
   assert.equal($('#followup').hidden, false);

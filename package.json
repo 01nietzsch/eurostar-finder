@@ -1,0 +1,12 @@
+{
+  "name": "eurostar-finder",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Last-minute Eurostar ticket finder (Paris <-> London) web app",
+  "scripts": {
+    "test": "node tests/core.test.js && node tests/e2e.test.js"
+  },
+  "devDependencies": {
+    "jsdom": "^24.1.3"
+  }
+}

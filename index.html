@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Last-Minute Eurostar Finder</title>
+<meta name="description" content="Find cheap last-minute Eurostar tickets between Paris and London: official fares, resale tickets and deals, checked against their source pages, with one-tap booking links.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f3ec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f141a" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Last-Minute">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+/*
+VOICE  calm, quick, trustworthy travel utility; every number earns its place
+IDEA   a printed train ticket: results are ticket stubs with a perforated edge
+PICTURE the trip "ticket" you fill in at the top, then real tickets below it
+COLOUR paper white, ink, signal red for action, platform green for "confirmed", amber for caution
+TYPE   system UI (SF Pro on Apple), tabular numbers; LAYOUT one column, phone first, 600px max
+*/
+:root{color-scheme:light dark;
+--paper:#f6f3ec;--card:#fffdf8;--ink:#16202a;--muted:#5d6873;--line:#e2dccf;--chip:#ece6d9;
+--accent:#d23a2c;--accent-ink:#fff;--ok:#1d7a4b;--ok-bg:#e3f3ea;--warn:#9a5700;--warn-bg:#fbf0dc;--shadow:0 1px 2px #0000000d;--glass:#f6f3ece6}
+@media (prefers-color-scheme:dark){:root{
+--paper:#0f141a;--card:#18202a;--ink:#eef2f5;--muted:#9aa6b2;--line:#2a3542;--chip:#222c37;
+--accent:#ff5f50;--ok:#48c98b;--ok-bg:#163327;--warn:#f2b34c;--warn-bg:#3a2c12;--shadow:0 1px 2px #0006;--glass:#0f141ae6}}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Inter,system-ui,sans-serif;overflow-x:clip;
+ padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(env(safe-area-inset-bottom) + 96px) env(safe-area-inset-left)}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:inherit}
+.num{font-variant-numeric:tabular-nums}
+.wrap{max-width:600px;margin:0 auto;padding:0 16px}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:10px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header.top{display:flex;align-items:center;gap:12px;padding:14px 0 10px}
+.brand{flex:1}
+.brand b{display:block;font-size:22px;letter-spacing:-.02em;line-height:1.1}
+.brand span{font-size:13px;color:var(--muted)}
+.iconbtn{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;cursor:pointer;box-shadow:var(--shadow)}
+.iconbtn svg{width:22px;height:22px}
+</style>
+<div class="wrap">
+<header class="top">
+  <div class="brand"><b>Last-Minute</b><span>Eurostar finder · Paris ⇄ London</span></div>
+  <button class="iconbtn" id="btnHistory" aria-label="Past searches" title="Past searches"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 7v5l3 2"/></svg></button>
+  <button class="iconbtn" id="btnSettings" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+</header>
+</div>
+
+<style>
+.banner{margin:4px 0 12px;padding:12px 14px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-size:14px;display:flex;gap:10px;align-items:flex-start}
+.banner p{margin:0;flex:1}
+.banner button{border:0;background:none;color:var(--muted);cursor:pointer;padding:0 4px;font-size:20px;line-height:1}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow)}
+.onboard{padding:20px}
+.onboard h2{margin:0 0 6px;font-size:22px;letter-spacing:-.01em}
+.onboard ol{margin:12px 0 16px;padding-left:22px;color:var(--muted)}
+.onboard li{margin:6px 0}
+.onboard li b{color:var(--ink)}
+.field{display:flex;gap:8px}
+.input{width:100%;height:48px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--paper);font-size:16px}
+textarea.input{height:auto;min-height:48px;padding:12px 14px;resize:vertical;line-height:1.4}
+.btn{height:48px;padding:0 18px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-weight:600;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.block{width:100%;height:56px;font-size:18px;border-radius:16px}
+.btn.small{height:38px;padding:0 12px;border-radius:11px;font-size:14px}
+.btn:disabled{opacity:.55;cursor:default}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.ok{color:var(--ok)}
+.warn{color:var(--warn)}
+.err{color:var(--accent)}
+</style>
+<main class="wrap">
+  <div id="installTip" class="banner" hidden><p id="installTipText"></p><button aria-label="Dismiss" id="installTipClose">×</button></div>
+
+  <section id="onboard" class="card onboard" hidden>
+    <h2>One-time setup</h2>
+    <p class="muted" style="margin:0">The app uses your own Claude API key. It stays on this device and is only sent to Anthropic.</p>
+    <ol>
+      <li><b>Create a key</b> in the Claude Console: <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">platform.claude.com/settings/keys</a>. Tip: give it a monthly spend limit.</li>
+      <li><b>Paste it here</b> and tap Save.</li>
+      <li><b>Search.</b> A search costs roughly $0.50–$1.50.</li>
+    </ol>
+    <div class="field">
+      <input id="obKey" class="input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-…" aria-label="Claude API key">
+      <button id="obSave" class="btn primary">Save</button>
+    </div>
+    <p id="obMsg" class="small muted" style="margin:10px 0 0"></p>
+  </section>
+
+<style>
+.search{padding:18px 18px 20px;position:relative;margin-top:4px}
+.route{display:grid;grid-template-columns:minmax(0,1fr) 52px minmax(0,1fr);align-items:center;gap:8px;margin-bottom:16px}
+.city small{display:block;font-size:12px;color:var(--muted);text-transform:none}
+.city b{display:block;font-size:clamp(26px,8vw,36px);letter-spacing:-.03em;line-height:1.05}
+.city.to{text-align:right}
+.swap{width:52px;height:52px;border-radius:50%;border:1px solid var(--line);background:var(--paper);display:grid;place-items:center;cursor:pointer;transition:transform .25s}
+.swap svg{width:24px;height:24px}
+.swap.spin{transform:rotate(180deg)}
+.perf{height:0;border-top:2px dashed var(--line);margin:0 -18px 14px;position:relative}
+.perf::before,.perf::after{content:"";position:absolute;top:-11px;width:20px;height:20px;border-radius:50%;background:var(--paper);border:1px solid var(--line)}
+.perf::before{left:-11px;clip-path:inset(0 0 0 50%)}
+.perf::after{right:-11px;clip-path:inset(0 50% 0 0)}
+.lbl{font-size:13px;font-weight:600;color:var(--muted);margin:12px 0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:var(--chip);cursor:pointer;font-size:15px;display:inline-flex;align-items:center;gap:6px;position:relative}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.chip input[type=date]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.stepper{display:flex;align-items:center;gap:0;border:1px solid var(--line);border-radius:14px;background:var(--paper);height:48px;overflow:hidden}
+.stepper button{width:48px;height:100%;border:0;background:none;font-size:22px;cursor:pointer}
+.stepper output{flex:1;text-align:center;font-weight:600;white-space:nowrap}
+.money{display:flex;border:1px solid var(--line);border-radius:14px;background:var(--paper);height:48px;overflow:hidden}
+.money button{width:48px;border:0;border-right:1px solid var(--line);background:var(--chip);font-weight:700;cursor:pointer}
+.money input{flex:1;border:0;background:none;padding:0 12px;font-size:16px;width:100%}
+.go{margin-top:18px}
+.hint{font-size:13px;color:var(--muted);margin:10px 2px 0}
+@media(max-width:380px){.row2{grid-template-columns:minmax(0,1fr)}}
+</style>
+  <section id="searchCard" class="card search" aria-label="Trip">
+    <div class="route">
+      <div class="city"><small>From</small><b id="cityFrom">London</b></div>
+      <button class="swap" id="btnSwap" aria-label="Swap direction" title="Swap direction"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h13l-4-4"/><path d="M17 17H4l4 4"/></svg></button>
+      <div class="city to"><small>To</small><b id="cityTo">Paris</b></div>
+    </div>
+    <div class="perf" aria-hidden="true"></div>
+
+    <div class="lbl" id="lblWhen">When</div>
+    <div class="chips" role="group" aria-labelledby="lblWhen" id="whenChips">
+      <button class="chip" data-when="today">Today</button>
+      <button class="chip" data-when="tomorrow">Tomorrow</button>
+      <button class="chip" data-when="weekend">This weekend</button>
+      <button class="chip" data-when="next3">Next 3 days</button>
+      <label class="chip" data-when="pick" id="pickChip"><span id="pickLabel">Pick a date</span><input type="date" id="pickDate" aria-label="Pick a date"></label>
+    </div>
+
+    <div class="lbl" id="lblTime">Departure time</div>
+    <div class="chips" role="group" aria-labelledby="lblTime" id="timeChips">
+      <button class="chip" data-time="any">Any time</button>
+      <button class="chip" data-time="morning">Morning</button>
+      <button class="chip" data-time="afternoon">Afternoon</button>
+      <button class="chip" data-time="evening">Evening</button>
+    </div>
+
+    <div class="row2">
+      <div>
+        <div class="lbl" id="lblPax">Travellers</div>
+        <div class="stepper" role="group" aria-labelledby="lblPax">
+          <button id="paxMinus" aria-label="One traveller fewer">−</button>
+          <output id="paxOut" class="num">1 adult</output>
+          <button id="paxPlus" aria-label="One more traveller">+</button>
+        </div>
+      </div>
+      <div>
+        <div class="lbl"><label for="budget">Max per person (optional)</label></div>
+        <div class="money">
+          <button id="curBtn" aria-label="Switch currency" title="Switch currency">€</button>
+          <input id="budget" inputmode="decimal" placeholder="No limit" autocomplete="off">
+        </div>
+      </div>
+    </div>
+
+    <div class="lbl"><label for="extra">Anything else? (optional)</label></div>
+    <textarea id="extra" class="input" rows="1" placeholder="e.g. after 6pm · Premier is fine · 2 youths · Friday instead"></textarea>
+
+    <button id="btnGo" class="btn primary block go">Find tickets</button>
+    <p class="hint">Three researchers check Eurostar, resellers, resale marketplaces and deals. Every price is checked against its source page. Takes about 1–3 minutes.</p>
+  </section>
+
+<style>
+.progress{padding:18px;margin-top:14px}
+.progress h3{margin:0 0 2px;font-size:18px}
+.ptrip{font-size:14px;color:var(--muted);margin:0 0 12px}
+.step{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}
+.step:first-of-type{border-top:0}
+.dot{width:12px;height:12px;border-radius:50%;margin-top:6px;flex:none;background:var(--line)}
+.step.run .dot{background:var(--accent);animation:pulse 1.2s ease-in-out infinite}
+.step.done .dot{background:var(--ok)}
+.step.fail .dot{background:var(--warn)}
+@keyframes pulse{50%{opacity:.35;transform:scale(.8)}}
+.step b{display:block;font-size:15px}
+.step .act{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.step .cnt{margin-left:auto;font-size:12px;color:var(--muted);white-space:nowrap}
+.pfoot{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:13px;color:var(--muted)}
+.pfoot .sp{flex:1}
+</style>
+  <section id="progress" class="card progress" hidden aria-live="polite">
+    <h3>Searching…</h3>
+    <p class="ptrip" id="pTrip">Reading your request</p>
+    <div id="pLive"></div>
+    <div id="pSteps"></div>
+    <div class="pfoot"><span id="pTime" class="num">0:00</span><span class="sp">Keep this screen open until it finishes.</span><button class="btn small" id="btnCancel">Cancel</button></div>
+  </section>
+
+<style>
+.results{margin-top:16px}
+.summary{padding:16px 18px;margin-bottom:12px}
+.summary .trip{font-size:13px;color:var(--muted);margin:0 0 4px}
+.summary h2{margin:0;font-size:19px;line-height:1.35;letter-spacing:-.01em;font-weight:650}
+.live{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px;margin:0 -2px;scroll-snap-type:x mandatory}
+.live a{flex:none;scroll-snap-align:start;display:flex;flex-direction:column;justify-content:center;min-width:150px;padding:10px 14px;border-radius:14px;border:1px solid var(--line);background:var(--card);text-decoration:none;box-shadow:var(--shadow)}
+.live a small{font-size:12px;color:var(--muted)}
+.live a b{font-size:15px;white-space:nowrap}
+.sec{font-size:13px;font-weight:700;color:var(--muted);margin:18px 2px 8px;display:flex;align-items:center;gap:8px}
+.sec .n{font-weight:600}
+.ticket{display:grid;grid-template-columns:104px minmax(0,1fr);margin-bottom:10px;overflow:hidden;position:relative}
+.ticket.best{border:2px solid var(--accent)}
+.stub{padding:14px 10px 14px 14px;border-right:2px dashed var(--line);display:flex;flex-direction:column;justify-content:center;position:relative}
+.stub .p{font-size:26px;font-weight:750;letter-spacing:-.02em;line-height:1.05;white-space:nowrap}
+.stub .pp{font-size:12px;color:var(--muted);white-space:nowrap}
+.tbody{padding:12px 14px 12px}
+.tag{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:650;padding:2px 8px;border-radius:999px;background:var(--chip);white-space:nowrap}
+.tag.best{background:var(--accent);color:var(--accent-ink)}
+.tag.ok{background:var(--ok-bg);color:var(--ok)}
+.tag.warn{background:var(--warn-bg);color:var(--warn)}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.when{font-size:17px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.src{font-size:14px;color:var(--muted)}
+.cond{font-size:13px;color:var(--muted);margin:6px 0 0}
+.reason{font-size:14px;margin:6px 0 0}
+.tact{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.tact .btn{height:42px;border-radius:12px;font-size:15px}
+details.more{margin-top:6px;font-size:13px;color:var(--muted)}
+details.more summary{cursor:pointer;list-style:none;padding:4px 0}
+details.more summary::-webkit-details-marker{display:none}
+.quote{border-left:3px solid var(--line);padding:2px 0 2px 10px;margin:6px 0;font-style:italic;overflow-wrap:anywhere}
+.fold{margin:10px 0}
+.fold>summary{cursor:pointer;font-size:14px;font-weight:650;padding:12px 16px;border:1px solid var(--line);border-radius:14px;background:var(--card);list-style:none;display:flex;gap:8px;align-items:center}
+.fold>summary::-webkit-details-marker{display:none}
+.fold>summary::after{content:"";margin-left:auto;width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);transition:transform .2s}
+.fold[open]>summary::after{transform:rotate(-135deg)}
+.fold>div{padding:10px 0 0}
+.community{padding:16px 18px;margin-top:12px}
+.community h3{margin:0 0 4px;font-size:17px}
+.community p{margin:0 0 10px;font-size:14px;color:var(--muted)}
+.community textarea{min-height:150px;font-size:15px}
+.gbtns{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.gbtns .btn{justify-content:flex-start;white-space:normal;text-align:left;height:auto;min-height:48px;padding:10px 14px}
+.srcs{list-style:none;margin:0;padding:0}
+.srcs li{display:flex;gap:10px;padding:8px 2px;border-top:1px solid var(--line);font-size:14px}
+.srcs li:first-child{border-top:0}
+.srcs li span:last-child{margin-left:auto;color:var(--muted);text-align:right}
+.meta{font-size:12px;color:var(--muted);text-align:center;margin:18px 0 8px}
+.rowbtns{display:flex;gap:8px;margin-top:12px}
+.rowbtns .btn{flex:1}
+.empty{padding:18px;text-align:center}
+.empty b{display:block;font-size:17px;margin-bottom:4px}
+@media(max-width:380px){.ticket{grid-template-columns:88px minmax(0,1fr)}.stub .p{font-size:22px}}
+</style>
+  <section id="results" class="results" hidden></section>
+
+  <section id="errorBox" class="card" style="padding:16px 18px;margin-top:14px" hidden>
+    <b id="errTitle" style="display:block;margin-bottom:4px">Something went wrong</b>
+    <p id="errMsg" class="muted" style="margin:0 0 12px"></p>
+    <div class="rowbtns"><button class="btn" id="errRetry">Try again</button><button class="btn" id="errSettings">Settings</button></div>
+  </section>
+</main>
+
+<style>
+.followup{position:fixed;left:0;right:0;bottom:0;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:var(--glass);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line);z-index:5}
+.followup form{max-width:600px;margin:0 auto;display:flex;gap:8px}
+.followup .input{height:48px;background:var(--card)}
+</style>
+<div class="followup" id="followup" hidden>
+  <form id="fuForm"><input id="fuText" class="input" placeholder="Change something: “Sunday instead”, “under £60”…" aria-label="Change the search" autocomplete="off"><button class="btn primary">Update</button></form>
+</div>
+
+<style>
+.sheet{position:fixed;inset:0;z-index:20;display:flex;align-items:flex-end;justify-content:center;background:#0006}
+.sheet>div{width:100%;max-width:600px;max-height:88vh;overflow:auto;background:var(--paper);border-radius:22px 22px 0 0;padding:18px 18px calc(24px + env(safe-area-inset-bottom))}
+@media(min-width:700px){.sheet{align-items:center}.sheet>div{border-radius:22px}}
+.sheet h2{margin:0;font-size:20px;flex:1}
+.shead{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.set{padding:14px 0;border-top:1px solid var(--line)}
+.set:first-of-type{border-top:0}
+.set label,.set .t{display:block;font-weight:650;font-size:15px;margin-bottom:6px}
+.set p{margin:6px 0 0;font-size:13px;color:var(--muted)}
+.seg{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}
+.seg button{flex:1;height:44px;border:0;background:none;cursor:pointer;font-size:14px;padding:0 6px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--paper);font-weight:650}
+.hist{list-style:none;margin:0;padding:0}
+.hist li{border-top:1px solid var(--line)}
+.hist li:first-child{border-top:0}
+.hist button{width:100%;text-align:left;background:none;border:0;padding:12px 2px;cursor:pointer;display:flex;gap:12px;align-items:center}
+.hist .hp{margin-left:auto;font-weight:700;white-space:nowrap}
+.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:10px 16px;border-radius:12px;font-size:14px;z-index:30;max-width:90vw}
+</style>
+<div class="sheet" id="settingsSheet" hidden role="dialog" aria-modal="true" aria-labelledby="setTitle">
+  <div>
+    <div class="shead"><h2 id="setTitle">Settings</h2><button class="iconbtn" data-close aria-label="Close">✕</button></div>
+    <div class="set">
+      <label for="setKey">Claude API key</label>
+      <div class="field"><input id="setKey" class="input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-…"><button class="btn" id="setKeyShow" aria-label="Show key">Show</button></div>
+      <div class="rowbtns"><button class="btn" id="setKeySave">Save &amp; test</button><button class="btn" id="setKeyRemove">Remove from device</button></div>
+      <p id="setKeyMsg">Stored only on this device. Get one at <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">platform.claude.com/settings/keys</a>.</p>
+    </div>
+    <div class="set">
+      <span class="t">I usually travel</span>
+      <div class="seg" data-setting="from"><button data-v="London">London → Paris</button><button data-v="Paris">Paris → London</button></div>
+    </div>
+    <div class="set">
+      <span class="t">Research depth</span>
+      <div class="seg" data-setting="depth"><button data-v="high">Thorough</button><button data-v="medium">Faster &amp; cheaper</button></div>
+      <p>Thorough runs the researchers at high effort. Faster uses medium effort.</p>
+    </div>
+    <div class="set">
+      <span class="t">Research model</span>
+      <div class="seg" data-setting="researchModel"><button data-v="claude-opus-5-5">Opus 5.5</button><button data-v="claude-sonnet-5-5">Sonnet 5.5</button></div>
+      <p>Opus does the research. Haiku 5.5 reads your request and writes the summary.</p>
+    </div>
+    <div class="set">
+      <span class="t">Eurostar website for live prices</span>
+      <div class="seg" data-setting="region"><button data-v="auto">Auto</button><button data-v="uk-en">UK (£)</button><button data-v="fr-fr">France (€)</button></div>
+      <p>Auto uses the UK site from London and the French site from Paris.</p>
+    </div>
+    <div class="set">
+      <span class="t">Past searches</span>
+      <button class="btn" id="setClearHist">Clear search history</button>
+    </div>
+    <p class="small muted">Independent tool, not affiliated with Eurostar. Prices come from public web pages at the time of the search; always confirm on the booking page before paying.</p>
+  </div>
+</div>
+
+<div class="sheet" id="historySheet" hidden role="dialog" aria-modal="true" aria-labelledby="histTitle">
+  <div>
+    <div class="shead"><h2 id="histTitle">Past searches</h2><button class="iconbtn" data-close aria-label="Close">✕</button></div>
+    <ul class="hist" id="histList"></ul>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

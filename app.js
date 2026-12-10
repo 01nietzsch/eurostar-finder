@@ -417,7 +417,7 @@
 
   function bookLink(o, trip) {
     if (o.kind === 'official' && /eurostar/i.test(o.source + ' ' + o.url) && o.date && !/snap\./i.test(o.url)) return { url: C.eurostarUrl(trip, o.date, settings.region), label: 'Book on Eurostar' };
-    if (o.kind === 'resale') return { url: o.url, label: `View listing on ${trunc(o.source, 22)}` };
+    if (o.kind === 'resale') return { url: o.url, label: `View listing on ${trunc(o.source, 18)}` };
     return { url: o.url, label: `Book on ${trunc(o.source, 22)}` };
   }
 
@@ -442,16 +442,15 @@
     const checkedAt = o.retrieved_at ? new Date(o.retrieved_at) : null;
     return h('article', { class: `card ticket${opts.best ? ' best' : ''}` },
       h('div', { class: 'stub' },
-        h('div', { class: 'p num', text: C.money(o.price, o.currency) }),
-        sub ? h('div', { class: 'pp', text: sub }) : null,
-        approx ? h('div', { class: 'pp num', text: approx }) : null),
+        h('span', { class: 'p num', text: C.money(o.price, o.currency) }),
+        sub || approx ? h('span', { class: 'pp num', text: [sub, approx].filter(Boolean).join(' · ') }) : null,
+        h('span', { class: 'when num', text: when })),
       h('div', { class: 'tbody' },
         h('div', { class: 'tags' }, tags),
-        h('div', { class: 'when num', text: when }),
         h('div', { class: 'src', text: srcLine }),
         cond ? h('p', { class: 'cond', text: cond }) : null,
         opts.reason ? h('p', { class: 'reason', text: opts.reason }) : null,
-        o.kind === 'resale' ? h('p', { class: 'cond warn', text: 'Resale: pay only through the platform or with buyer protection, and check the ticket can be put in your name.' }) : null,
+        o.kind === 'resale' ? h('p', { class: 'cond warn', text: 'Resale: pay through the platform only, and check the ticket can go in your name.' }) : null,
         h('div', { class: 'tact' }, h('a', { class: `btn ${opts.best ? 'primary' : ''}`, href: link.url }, `${link.label} ↗`)),
         h('details', { class: 'more' }, h('summary', { text: 'How this price was checked' }),
           o.evidence ? h('div', { class: 'quote', text: `“${o.evidence}”` }) : null,
